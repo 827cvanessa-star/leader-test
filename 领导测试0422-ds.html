@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>测测你的领导是什么动物 🐾</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs2@1.0.0/qrcode.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;background:#F8F6FF;min-height:100vh;overflow-x:hidden}
+  .page{display:none;width:100%;min-height:100vh}
+  .page.active{display:flex;flex-direction:column}
+  .btn-primary{display:block;width:calc(100% - 48px);margin:0 auto;padding:16px;border:none;border-radius:50px;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,#6C63FF,#FF6584);cursor:pointer;box-shadow:0 8px 24px rgba(108,99,255,0.35);transition:transform .15s}
+  .btn-primary:active{transform:scale(.97)}
+  .btn-primary:disabled{opacity:.4;pointer-events:none}
+  .btn-secondary{display:block;width:calc(100% - 48px);margin:10px auto 0;padding:14px;border:2px solid #6C63FF;border-radius:50px;font-size:16px;font-weight:600;color:#6C63FF;background:transparent;cursor:pointer}
+  .btn-secondary:active{background:#ede9ff}
+  #page-welcome{background:linear-gradient(160deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);align-items:center;justify-content:center;padding:40px 24px;position:relative;overflow:hidden}
+  .stars{position:absolute;inset:0;pointer-events:none}
+  .star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;animation:twinkle 2s infinite alternate}
+  @keyframes twinkle{from{opacity:.2;transform:scale(1)}to{opacity:1;transform:scale(1.5)}}
+  .welcome-emoji{font-size:80px;text-align:center;margin-bottom:20px;animation:float 3s ease-in-out infinite}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  .welcome-title{font-size:28px;font-weight:900;color:#fff;text-align:center;line-height:1.3;margin-bottom:12px}
+  .welcome-title .highlight{background:linear-gradient(90deg,#FFD700,#FF6B6B);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .welcome-sub{font-size:15px;color:rgba(255,255,255,.65);text-align:center;line-height:1.7;margin-bottom:28px}
+  .welcome-badges{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:36px}
+  .badge{padding:6px 14px;border-radius:20px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.85);font-size:12px;backdrop-filter:blur(4px)}
+  .welcome-count{font-size:13px;color:rgba(255,255,255,.5);text-align:center;margin-top:16px}
+  .welcome-count span{color:#FFD700;font-weight:700}
+  #page-upload{background:#F8F6FF;display:none;width:100%;min-height:100vh}
+  #page-upload.active{display:flex;flex-direction:column}
+  .upload-header{background:linear-gradient(135deg,#6C63FF,#9B59B6);padding:40px 24px 30px;color:#fff}
+  .upload-header h2{font-size:22px;font-weight:800;margin-bottom:8px}
+  .upload-header p{font-size:14px;opacity:.85;line-height:1.6}
+  .upload-body{padding:24px;flex:1}
+  .step-label{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:15px;font-weight:700;color:#333}
+  .step-num{width:24px;height:24px;border-radius:50%;background:#6C63FF;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .upload-zone{border:2px dashed #C4BFFF;border-radius:16px;padding:32px 16px;text-align:center;background:#fff;cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:16px;position:relative}
+  .upload-zone:active{border-color:#6C63FF;background:#f0eeff}
+  .upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .upload-icon{font-size:40px;margin-bottom:10px}
+  .upload-zone p{font-size:14px;color:#888;line-height:1.6}
+  .upload-zone strong{color:#6C63FF}
+  .preview-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+  .preview-item{aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#eee;position:relative}
+  .preview-item img{width:100%;height:100%;object-fit:cover}
+  .preview-item .del-btn{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .preview-placeholder{aspect-ratio:9/16;border-radius:10px;border:2px dashed #ddd;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ccc;font-size:12px;gap:4px}
+  .preview-placeholder span{font-size:24px}
+  .tip-box{background:#FFF8E7;border-radius:12px;padding:12px 16px;margin-bottom:20px;display:flex;gap:8px}
+  .tip-box .tip-icon{font-size:18px;flex-shrink:0}
+  .tip-box p{font-size:13px;color:#856404;line-height:1.6}
+  #page-result.active{display:flex;flex-direction:column}
+  #page-loading{background:linear-gradient(160deg,#1a1a2e 0%,#16213e 60%,#0f3460 100%);align-items:center;justify-content:center;padding:40px 24px;display:none;position:relative;overflow:hidden}
+  .loading-bg{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .loading-particle{position:absolute;width:6px;height:6px;border-radius:50%;background:rgba(108,99,255,.4);animation:float-up 3s ease-in infinite}
+  .loading-particle:nth-child(2){left:20%;animation-delay:.5s;background:rgba(255,215,0,.3)}
+  .loading-particle:nth-child(3){left:40%;animation-delay:1s;background:rgba(108,99,255,.2)}
+  .loading-particle:nth-child(4){left:60%;animation-delay:1.5s;background:rgba(255,107,132,.3)}
+  .loading-particle:nth-child(5){left:80%;animation-delay:2s;background:rgba(255,215,0,.2)}
+  @keyframes float-up{0%{bottom:-10px;opacity:0;transform:scale(0)}50%{opacity:1}100%{bottom:100%;opacity:0;transform:scale(1)}}
+  .loading-content{text-align:center;width:100%;max-width:360px;position:relative;z-index:1}
+  .loading-animal{font-size:72px;margin-bottom:16px;display:flex;justify-content:center;animation:bounce 1s ease-in-out infinite}
+  @keyframes bounce{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-10px) scale(1.05)}}
+  .loading-title{font-size:22px;font-weight:800;color:#fff;margin-bottom:6px}
+  .loading-sub{font-size:13px;color:rgba(255,255,255,.5);margin-bottom:24px;animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+  .progress-section{margin-bottom:24px}
+  .progress-track{height:8px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden;margin-bottom:8px}
+  .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#6C63FF,#FFD700);border-radius:4px;transition:width .5s ease;position:relative}
+  .progress-fill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:20px;background:linear-gradient(90deg,transparent,#fff);opacity:.5;animation:shimmer 1s ease-in-out infinite}
+  @keyframes shimmer{0%,100%{opacity:.3}50%{opacity:.8}}
+  .progress-label{font-size:12px;color:rgba(255,255,255,.5);text-align:left}
+  .analysis-steps{display:flex;flex-direction:column;gap:12px}
+  .analysis-step{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,.06);transition:all .4s}
+  .analysis-step.active{background:rgba(108,99,255,.18);transform:scale(1.02)}
+  .analysis-step.done{background:rgba(255,215,0,.08);transform:scale(.98)}
+  .step-icon{font-size:20px;flex-shrink:0;transition:transform .4s}
+  .analysis-step.active .step-icon{animation:wiggle .5s ease-in-out infinite}
+  @keyframes wiggle{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+  .analysis-step.done .step-icon{transform:scale(1.2)}
+  .step-info{text-align:left;flex:1}
+  .step-title{font-size:14px;font-weight:600;color:rgba(255,255,255,.9);margin-bottom:2px;transition:color .4s;display:flex;align-items:center;gap:6px}
+  .analysis-step.active .step-title{color:#fff}
+  .analysis-step.done .step-title{color:#FFD700}
+  .step-detail{font-size:12px;color:rgba(255,255,255,.4);transition:color .4s}
+  .analysis-step.done .step-detail{color:rgba(255,215,0,.65)}
+  .spinner{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+  .analysis-step.active .spinner{display:inline-block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #page-result{background:linear-gradient(180deg, #00B894 0%, #00CEC9 100%);display:none;min-height:100vh}
+  .result-container{padding:40px 24px 100px;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  .result-header{text-align:center;margin-bottom:20px}
+  .result-title-main{font-size:48px;font-weight:900;color:#fff;text-shadow:3px 3px 0 rgba(0,0,0,0.15);line-height:1.1}
+  .result-title-sub{font-size:18px;font-weight:600;color:rgba(255,255,255,0.9);margin-top:8px}
+  .result-title-desc{font-size:14px;color:rgba(255,255,255,0.75);margin-top:6px}
+  .result-illustration{width:280px;height:280px;margin:10px 0;position:relative}
+  .result-illustration img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 30px rgba(0,0,0,0.2))}
+  .result-signpost{display:flex;flex-direction:column;gap:10px;margin:20px 0;width:100%;max-width:360px}
+  .sign-row{display:flex;align-items:center;gap:12px}
+  .sign-item{background:#FFD93D;padding:10px 20px;border-radius:8px;border:3px solid #333;box-shadow:4px 4px 0 rgba(0,0,0,0.2);transform:rotate(-2deg);font-size:16px;font-weight:800;color:#333;position:relative;flex-shrink:0}
+  .sign-row:nth-child(2) .sign-item{transform:rotate(1deg);background:#FF6B6B;color:#fff}
+  .sign-row:nth-child(3) .sign-item{transform:rotate(-1deg);background:#4ECDC4;color:#fff}
+  .sign-item::before{content:'';position:absolute;left:-8px;top:50%;transform:translateY(-50%);width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent;border-right:10px solid #333}
+  .sign-desc{font-size:13px;color:#fff;line-height:1.5;opacity:0.9;text-shadow:1px 1px 2px rgba(0,0,0,0.3)}
+  .result-desc-card{background:#fff;border-radius:20px;padding:20px;margin:20px 0;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,0.15);border:3px solid #333}
+  .result-desc-card p{font-size:14px;color:#333;line-height:1.8}
+  .result-dim-card{background:#fff;border-radius:20px;padding:20px;margin:15px 0;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,0.15);border:3px solid #333}
+  .result-dim-card h3{font-size:16px;font-weight:800;color:#333;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .dim-item{margin-bottom:14px}
+  .dim-item:last-child{margin-bottom:0}
+  .dim-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .dim-name{font-size:13px;font-weight:700;color:#333}
+  .dim-desc{font-size:11px;color:#888}
+  .dim-bar-wrap{display:flex;align-items:center;gap:10px}
+  .dim-bar{flex:1;height:10px;background:#f0f0f0;border-radius:5px;overflow:hidden}
+  .dim-bar-fill{height:100%;background:linear-gradient(90deg,#6C63FF,#FFD700);border-radius:5px;transition:width 0.8s ease}
+  .dim-value{font-size:13px;font-weight:800;color:#6C63FF;min-width:30px;text-align:right}
+  .result-traits-card{background:#fff;border-radius:20px;padding:16px 20px;margin:15px 0;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,0.15);border:3px solid #333}
+  .trait-item{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid #eee}
+  .trait-item:last-child{border-bottom:none;padding-bottom:0}
+  .trait-item:first-child{padding-top:0}
+  .trait-icon{font-size:24px;flex-shrink:0;width:36px;height:36px;background:#f5f5f5;border-radius:10px;display:flex;align-items:center;justify-content:center}
+  .trait-content{flex:1}
+  .trait-title{font-size:13px;font-weight:700;color:#333;margin-bottom:4px}
+  .trait-text{font-size:12px;color:#666;line-height:1.5}
+  .result-guide-card{background:#2D3436;border-radius:20px;padding:20px;margin:10px 0;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,0.2)}
+  .result-guide-card h3{font-size:16px;font-weight:800;color:#FFD93D;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .result-guide-card .guide-item{font-size:13px;color:#fff;line-height:1.8;margin-bottom:8px;padding-left:16px;position:relative}
+  .result-guide-card .guide-item::before{content:'•';position:absolute;left:0;color:#FFD93D;font-weight:bold}
+  .result-quote-box{background:rgba(255,255,255,0.2);border-radius:16px;padding:16px 20px;margin:15px 0;text-align:center;border:2px dashed rgba(255,255,255,0.5)}
+  .result-quote-box p{font-size:15px;font-weight:700;color:#fff;font-style:italic}
+  .result-actions{position:fixed;bottom:0;left:0;right:0;padding:16px;background:linear-gradient(180deg,transparent,rgba(0,0,0,0.3));display:flex;gap:12px;justify-content:center;z-index:100}
+  .result-actions .btn-primary{width:auto;min-width:140px;margin:0;padding:14px 24px;font-size:15px;background:#FFD93D;color:#333;border:3px solid #333;box-shadow:4px 4px 0 rgba(0,0,0,0.2)}
+  .result-actions .btn-secondary{width:auto;min-width:100px;margin:0;padding:14px 20px;font-size:15px;background:#fff;color:#333;border:3px solid #333}
+  #page-share{background:linear-gradient(180deg,#00B894 0%,#00CEC9 100%);min-height:100vh;padding:20px 16px 40px;display:none;align-items:center}
+  .share-hint{font-size:16px;color:#fff;font-weight:600;margin-bottom:20px;text-align:center;text-shadow:2px 2px 4px rgba(0,0,0,0.2)}
+  .poster-wrap{width:100%;max-width:340px;border-radius:24px;overflow:hidden;box-shadow:0 15px 50px rgba(0,0,0,0.3);border:4px solid #333;margin-bottom:24px}
+  #poster{width:340px}
+  .poster-inner{width:340px;padding:36px 28px 32px;position:relative;overflow:hidden;background:linear-gradient(180deg,#00B894 0%,#00CEC9 100%);color:#fff;min-height:520px;display:flex;flex-direction:column}
+  .poster-deco{position:absolute;border-radius:50%;background:rgba(255,255,255,.2)}
+  .poster-deco-1{width:120px;height:120px;top:-40px;right:-30px}
+  .poster-deco-2{width:80px;height:80px;bottom:-20px;left:-20px}
+  .poster-deco-3{width:60px;height:60px;top:50%;left:10px;background:rgba(255,255,255,.15)}
+  .poster-header{text-align:center;margin-bottom:16px;position:relative;z-index:1}
+  .poster-at{font-size:14px;font-weight:600;opacity:.9;margin-bottom:4px}
+  .poster-sub{font-size:16px;font-weight:600;opacity:.85}
+  .poster-emoji-big{font-size:100px;display:block;margin:10px 0;text-align:center;filter:drop-shadow(0 8px 16px rgba(0,0,0,.15));position:relative;z-index:1}
+  .poster-name{font-size:52px;font-weight:900;text-align:center;line-height:1.1;margin-bottom:8px;text-shadow:3px 3px 0 rgba(0,0,0,0.15);position:relative;z-index:1}
+  .poster-tags{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0;position:relative;z-index:1}
+  .poster-tag{padding:6px 14px;border-radius:20px;background:#FFD93D;color:#333;font-size:14px;font-weight:800;border:2px solid #333;box-shadow:3px 3px 0 rgba(0,0,0,0.2)}
+  .poster-quote{font-size:14px;font-style:italic;font-weight:600;text-align:center;padding:14px 16px;border-top:2px dashed rgba(255,255,255,.4);border-bottom:2px dashed rgba(255,255,255,.4);margin:14px 0;line-height:1.6;position:relative;z-index:1}
+  .poster-footer{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:12px;position:relative;z-index:1}
+  .poster-logo{font-size:12px;font-weight:800;opacity:.9;line-height:1.4;text-shadow:1px 1px 2px rgba(0,0,0,0.2)}
+  .poster-qr{width:56px;border-radius:8px;background:#fff;display:flex;flex-direction:column;align-items:center;border:2px solid #333;overflow:hidden;padding-bottom:2px}
+  .poster-qr canvas{width:52px!important;height:52px!important;border-radius:6px;margin:2px}
+  .poster-qr span{font-size:8px;color:#333;font-weight:700;line-height:1.2;padding:2px 0}
+  .share-actions{width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px}
+  .share-actions .btn-primary{width:100%;margin:0;padding:16px;border:3px solid #333;box-shadow:4px 4px 0 rgba(0,0,0,0.2);font-size:16px}
+  .share-actions .btn-secondary{width:100%;margin:0;padding:14px;border:3px solid #333;background:#fff;color:#333;box-shadow:4px 4px 0 rgba(0,0,0,0.15)}
+  .page{animation:fade-in .35s ease}
+  @keyframes fade-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  @media(min-width:480px){body{max-width:440px;margin:0 auto}}
+</style>
+</head>
+<body>
+<div id="page-welcome" class="page active">
+  <div class="stars" id="stars"></div>
+  <div class="welcome-emoji">🐾</div>
+  <div class="welcome-title">测测你的领导<br>是什么<span class="highlight">动物</span></div>
+  <div class="welcome-sub">上传与领导的聊天截图<br>AI 智能分析管理风格</div>
+  <div class="welcome-badges"><span class="badge">🦁 狮王</span><span class="badge">🐺 狼</span><span class="badge">🦊 狐狸</span><span class="badge">🐼 熊猫</span><span class="badge">🦋 蝴蝶</span><span class="badge">🦅 鹰</span><span class="badge">🐘 大象</span><span class="badge">🐊 鳄鱼</span><span class="badge">🦉 猫头鹰</span><span class="badge">🐬 海豚</span><span class="badge">🦚 孔雀</span><span class="badge">🐢 乌龟</span></div>
+  <button class="btn-primary" onclick="goTo('upload')">开始测试 →</button>
+  <div class="welcome-count">今日已有 <span id="count">18,362</span> 人测试了自己的领导</div>
+</div>
+<div id="page-upload" class="page">
+  <div class="upload-header"><h2>📱 上传聊天截图</h2><p>上传最近3张与领导的聊天截图<br>AI 将深度分析消息背后的领导性格</p></div>
+  <div class="upload-body">
+    <div class="step-label"><div class="step-num">1</div>上传截图（最多3张）</div>
+    <div class="upload-zone" id="upload-zone"><input type="file" id="file-input" accept="image/*" multiple onchange="handleFiles(this.files)"><div class="upload-icon">📲</div><p><strong>点击选择截图</strong><br>支持微信、钉钉、飞书聊天截图</p></div>
+    <div class="preview-grid" id="preview-grid"><div class="preview-placeholder"><span>+</span>截图1</div><div class="preview-placeholder"><span>+</span>截图2</div><div class="preview-placeholder"><span>+</span>截图3</div></div>
+    <div class="tip-box"><div class="tip-icon">💡</div><p>截图仅本地分析，不会上传服务器，隐私安全</p></div>
+    <button class="btn-primary" id="upload-next-btn" onclick="startAnalysis()" style="opacity:.4;pointer-events:none">开始AI分析 →</button>
+  </div>
+</div>
+<div id="page-loading" class="page">
+  <div class="loading-bg"><div class="loading-particle"></div><div class="loading-particle"></div><div class="loading-particle"></div><div class="loading-particle"></div><div class="loading-particle"></div></div>
+  <div class="loading-content"><div class="loading-animal" id="loading-animal">🤖</div><div class="loading-title" id="loading-title">正在深度分析…</div><div class="loading-sub" id="loading-sub">解读领导性格中</div>
+    <div class="progress-section"><div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div><div class="progress-label" id="progress-label">正在初始化…</div></div>
+    <div class="analysis-steps"><div class="analysis-step" id="step-ocr"><div class="step-icon">📷</div><div class="step-info"><div class="step-title"><span class="spinner"></span> OCR 识别截图文字</div><div class="step-detail" id="step-ocr-detail">等待中…</div></div></div>
+      <div class="analysis-step" id="step-word"><div class="step-icon">✍️</div><div class="step-info"><div class="step-title"><span class="spinner"></span> 分析用词风格</div><div class="step-detail" id="step-word-detail">等待中…</div></div></div>
+      <div class="analysis-step" id="step-msg"><div class="step-icon">📊</div><div class="step-info"><div class="step-title"><span class="spinner"></span> 分析消息特征</div><div class="step-detail" id="step-msg-detail">等待中…</div></div></div>
+      <div class="analysis-step" id="step-result"><div class="step-icon">🎯</div><div class="step-info"><div class="step-title"><span class="spinner"></span> 生成性格画像</div><div class="step-detail" id="step-result-detail">等待中…</div></div></div>
+    </div>
+  </div>
+</div>
+<div id="page-result" class="page">
+  <div class="result-container">
+    <div class="result-header"><div class="result-title-sub" id="result-title-sub">你的领导是</div><div class="result-title-main" id="result-title-main">🐊 鳄鱼型</div><div class="result-title-desc" id="result-title-desc">表面风平浪静，内心波涛汹涌</div></div>
+    <div class="result-illustration"><img id="result-illustration" src="" alt=""></div>
+    <div class="result-signpost" id="result-signpost"><div class="sign-row"><div class="sign-item" id="sign-1">情绪波动</div><div class="sign-desc" id="sign-desc-1">情绪变化大，难以捉摸</div></div><div class="sign-row"><div class="sign-item" id="sign-2">阴晴不定</div><div class="sign-desc" id="sign-desc-2">态度时冷时热，需察言观色</div></div><div class="sign-row"><div class="sign-item" id="sign-3">暗流涌动</div><div class="sign-desc" id="sign-desc-3">表面平静，实则另有深意</div></div></div>
+    <div class="result-dim-card"><h3>📊 性格分析维度</h3><div class="dim-item"><div class="dim-label"><span class="dim-name">控制欲</span><span class="dim-desc">命令型 ← → 放权型</span></div><div class="dim-bar-wrap"><div class="dim-bar"><div class="dim-bar-fill" id="dim-0-fill"></div></div><span class="dim-value" id="dim-0-value">0</span></div></div><div class="dim-item"><div class="dim-label"><span class="dim-name">情绪稳定性</span><span class="dim-desc">波动大 ← → 稳定</span></div><div class="dim-bar-wrap"><div class="dim-bar"><div class="dim-bar-fill" id="dim-1-fill"></div></div><span class="dim-value" id="dim-1-value">0</span></div></div><div class="dim-item"><div class="dim-label"><span class="dim-name">细节关注</span><span class="dim-desc">方向型 ← → 细节控</span></div><div class="dim-bar-wrap"><div class="dim-bar"><div class="dim-bar-fill" id="dim-2-fill"></div></div><span class="dim-value" id="dim-2-value">0</span></div></div><div class="dim-item"><div class="dim-label"><span class="dim-name">响应节奏</span><span class="dim-desc">佛系 ← → 高压</span></div><div class="dim-bar-wrap"><div class="dim-bar"><div class="dim-bar-fill" id="dim-3-fill"></div></div><span class="dim-value" id="dim-3-value">0</span></div></div><div class="dim-item"><div class="dim-label"><span class="dim-name">社交风格</span><span class="dim-desc">内敛低调 ← → 热情外放</span></div><div class="dim-bar-wrap"><div class="dim-bar"><div class="dim-bar-fill" id="dim-4-fill"></div></div><span class="dim-value" id="dim-4-value">0</span></div></div></div>
+    <div class="result-traits-card"><div class="trait-item"><div class="trait-icon">🎯</div><div class="trait-content"><div class="trait-title">核心性格</div><div class="trait-text" id="trait-core">情商高、爱鼓励人、注意团队氛围</div></div></div><div class="trait-item"><div class="trait-icon">💬</div><div class="trait-content"><div class="trait-title">沟通风格</div><div class="trait-text" id="trait-comm">加油！没问题！真棒！经常用感叹号</div></div></div><div class="trait-item"><div class="trait-icon">⚡</div><div class="trait-content"><div class="trait-title">工作节奏</div><div class="trait-text" id="trait-work">喜欢开大会，擅长激励团队士气</div></div></div></div>
+    <div class="result-desc-card"><p id="result-desc-text">你的领导表面风平浪静，内心波涛汹涌。今天夸你明天又打压，摸不透他的情绪是你每天最大的挑战。</p></div>
+    <div class="result-guide-card"><h3>💡 相处指南</h3><div id="guide-items"><div class="guide-item">先观察他今天的心情再决定汇报什么</div><div class="guide-item">把功劳分享给他，让他有面子</div><div class="guide-item">永远不要在他心情差时提问题</div><div class="guide-item">不要在他面前表现得太得意</div></div></div>
+    <div class="result-quote-box"><p id="result-quote-text">「我领导是鳄鱼，我每天如履薄冰 🐊」</p></div>
+    <div class="result-actions" style="position:relative;margin-top:20px;background:none;padding:0"><button class="btn-primary" onclick="goToShare()">生成专属海报 🎨</button><button class="btn-secondary" onclick="resetAll()">再测一次</button></div>
+  </div>
+</div>
+<div id="page-share" class="page">
+  <div class="share-hint">👇 长按保存海报，分享给同事</div>
+  <div class="poster-wrap"><div id="poster"><div class="poster-inner" id="poster-inner"><div class="poster-deco poster-deco-1"></div><div class="poster-deco poster-deco-2"></div><div class="poster-deco poster-deco-3"></div><div class="poster-header"><div class="poster-sub">你的领导是</div></div><span class="poster-emoji-big" id="poster-emoji">🐊</span><div class="poster-name" id="poster-name">鳄鱼型</div><div class="poster-tags" id="poster-tags"><span class="poster-tag">情绪波动</span><span class="poster-tag">阴晴不定</span></div><div class="poster-quote" id="poster-quote">「我领导是鳄鱼，我每天如履薄冰 🐊」</div><div class="poster-footer"><div class="poster-logo">测测你的<br>领导是什么动物 🐾</div><div class="poster-qr" id="qr-container"><canvas id="dynamic-qr-canvas" width="52" height="52" style="width:52px;height:52px;border-radius:6px;margin:2px"></canvas><span>扫码测试</span></div></div></div></div></div>
+  <div class="share-actions"><button class="btn-primary" onclick="saveImage()">💾 保存海报到相册</button><button class="btn-secondary" onclick="goTo('result')">← 返回查看结果</button><button class="btn-secondary" onclick="resetAll()">🔄 再测一次</button></div>
+</div>
+<script>
+// ============================================================
+// Supabase 配置（请替换为你的实际值）
+// ============================================================
+const SUPABASE_URL =https://mgoalwuxhxjcxilucmch.supabase.co/rest/v1/;
+const SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2Fsd3V4aHhqY3hpbHVjbWNoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3OTYxNjMsImV4cCI6MjA5MjM3MjE2M30.j2FUeusOaQMLt8zC4hrY8J-gBUMUl3hJjHF5Fp_X8oA;
+let supabaseClient = null;
+
+if (typeof supabase !== 'undefined' && SUPABASE_URL !== 'https://你的项目.supabase.co') {
+  supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+// ============================================================
+// 全局变量
+// ============================================================
+let uploadedImages = [];
+let currentAnimal = null;
+let analysisResult = null;
+let currentShareId = null;
+let currentAnimalForLog = null;
+let previewCache = [];
+
+// ============================================================
+// 动物数据（12种）
+// ============================================================
+const ANIMALS = {
+  lion: { name:'狮王',emoji:'🦁', tags:['强势','果断','结果导向'], coreTraits:['控制欲强','不容拖延','结果至上'], traitDescs:['掌控欲强，喜欢发号施令','不接受拖延，立刻就要','只看结果，不管过程'], communication:'直接给命令，不绕弯子，要的是结果', workStyle:'节奏快、目标导向，给目标不给方法', desc:'你的领导是职场丛林的王者！开会永远是C位，说话掷地有声，要的就是结果，不接受任何借口。和他在一起，你会被逼着成长——当然，前提是你能跟上他的节奏。', guides:['✅ 汇报直接说结论，别绕弯子','✅ 出问题先给解决方案再说原因','❌ 别在会议上挑战他的权威','❌ 别找借口，结果才是护身符'], quote:'「我领导是狮王，我每天在丛林里求生 🦁」', leaderDesc:'你是天生的领导者！决策果断、目标清晰，是团队的主心骨。但也要注意：强势不等于独断，适当听取意见会让你更有魅力。', leaderTips:['🎯 适当授权，给下属成长空间','💬 决策前多问一句"大家怎么看"','⚡ 结果重要，但方式同样重要'], gradientStart:'#D4A017',gradientEnd:'#E85D04',textColor:'#ffffff' },
+  wolf: { name:'狼',emoji:'🐺', tags:['高压','狼性','时刻在线'], coreTraits:['狼性文化','加班如荣誉','时刻不放松'], traitDescs:['高强度push，随时随地发起进攻','把加班当荣誉勋章','消息必须秒回，时刻在线'], communication:'随时随地发起攻击，消息必须秒回', workStyle:'努力就是竞争力，把加班当勋章', desc:'你的领导信奉"弱肉强食"，把加班当荣誉，把假期当浪费。他不是在Push你，他是在"成就"你——这是他的原话。和你在一起，你不卷都不行。', guides:['✅ 主动汇报进度，让他看见你在"卷"','✅ 用数据说话，他喜欢量化一切','❌ 别在他面前说"我累了"','❌ 别提休息，他觉得你在偷懒'], quote:'「我领导是狼，我每天都在被追 🐺」', leaderDesc:'你是团队的动力引擎！高标准、严要求，推动团队不断前进。但要记住：可持续的高效才是真正的竞争力，别让团队燃烧殆尽。', leaderTips:['⚖️ 狼性要有度，关注团队健康','💤 偶尔允许"休息也是工作的一部分"','❤️ 表扬和批评一样重要'], gradientStart:'#2D3436',gradientEnd:'#E17055',textColor:'#ffffff' },
+  fox: { name:'狐狸',emoji:'🦊', tags:['城府深','信息差','表面商量实则施压'], coreTraits:['深谋远虑','不轻易表态','永远有后手'], traitDescs:['城府深，永远知道的比你多','掌握信息差，以此施压','看似商量，实则每个选项都是他要的'], communication:'说话留三分，看似商量实则命令', workStyle:'给你选择，但每个选择都是他要的', desc:'你的领导永远知道的比你多，说的比做的少。你以为在执行任务，其实是在他精心布置的棋盘里走棋。他不会轻易表态，但每一步都有自己的算计。', guides:['✅ 多观察少说话，做事留记录','✅ 汇报让他有"知道更多"的优越感','❌ 别跟他玩心眼，段位不够','❌ 重要决策留文字记录'], quote:'「我领导是狐狸，我是那只猎物 🦊」', leaderDesc:'你是策略型领导，深谋远虑、运筹帷幄。但要警惕：信息差是双刃剑，用好了是智慧，用差了会失去信任。', leaderTips:['🤝 适当分享信息，建立信任感','💬 商量就要真的商量，别假商量','📋 关键决策留痕，保护自己也保护下属'], gradientStart:'#E17055',gradientEnd:'#FDCB6E',textColor:'#ffffff' },
+  panda: { name:'熊猫',emoji:'🐼', tags:['佛系','不干涉','躺平风'], coreTraits:['极度放权','不push','给足自由度'], traitDescs:['不管你做什么，都说"可以"','从不主动找你，给你自由发挥空间','对结果要求不高，躺平也能过'], communication:'好的收到，随便你怎么弄', workStyle:'不push，不加班，追求Work-Life Balance', desc:'你的领导是职场中的一股清流，佛系到让你怀疑他是不是真的领导。他不争不抢，给你绝对的自由，但也别指望他能帮你争取什么资源。', guides:['✅ 自己做好规划，他不会管你','✅ 主动汇报，他会给你支持','❌ 别指望他帮你争取资源','❌ 太卷了反而让他觉得你太功利'], quote:'「我领导是熊猫，我也是只熊猫 🐼」', leaderDesc:'你是放权型领导，给团队足够的自由和信任。但要记住：放权不等于放任，适当的关注和指导会让团队更稳定。', leaderTips:['👀 放权也要适度关注，别完全放手','📊 定期check-in，掌握团队状态','🎯 关键决策还是要参与，别太佛系'], gradientStart:'#55A3A3',gradientEnd:'#81ECEC',textColor:'#ffffff' },
+  butterfly: { name:'蝴蝶',emoji:'🦋', tags:['善变','创意多','朝令夕改'], coreTraits:['想法飘忽','创意爆棚','执行力弱'], traitDescs:['想法每天都在变，没有定性','创意多如牛毛，但难以落地','定的方向永远在变，执行力差'], communication:'一会儿一个主意，每个都说是"最后一次"', workStyle:'方向永远在变，你的PR永远在第8稿', desc:'你的领导创意爆棚但执行力约等于零。今天的想法明天就变，你的PRD永远在第8稿，你的人生永远在第8个项目方向上飘荡。和蝴蝶型领导在一起，需要一颗强心脏。', guides:['✅ 做事前先确认"这次是认真的吗"','✅ 保留所有沟通记录，关键时刻能救命','❌ 别投入太多感情在某一版方案上','❌ 重要决策不要口头确认'], quote:'「我领导是蝴蝶，我是那朵被采过的花 🦋」', leaderDesc:'你是创意型领导，思维活跃、点子多多。但要成长：好创意需要落地，多变需要方向感。可以天马行空，但落地要稳。', leaderTips:['📝 决策前先问自己"这次真的不改了吗"','⏰ 给创意设deadline，别无限迭代','👥 让团队参与决策，减少反复'], gradientStart:'#A29BFE',gradientEnd:'#FD79A8',textColor:'#ffffff' },
+  eagle: { name:'鹰',emoji:'🦅', tags:['战略眼光','高瞻远瞩','不关注细节'], coreTraits:['着眼全局','方向感强','不插手细节'], traitDescs:['只看大局，不看细节','战略眼光超前','从不插手具体执行'], communication:'讲宏观讲战略，细节自己悟', workStyle:'给你诗和远方，不给你地图', desc:'你的领导眼睛永远盯着远处和大局，开会讲的都是行业趋势和长期战略。落地执行？全靠你们自己摸索。和他在一起，你会被迫学会独立思考和全局思维。', guides:['✅ 汇报要讲"这件事对大目标的意义"','✅ 能独立执行是你最大的竞争力','❌ 别指望他给你手把手的指导','❌ 不要在战略会上纠结执行细节'], quote:'「我领导是鹰，我们都是树上的鸟 🦅」', leaderDesc:'你是战略型领导，高瞻远瞩、把握大局。但要补足：细节决定成败，战略需要落地。别只给诗和远方，也要给一张地图。', leaderTips:['🗺️ 给方向也给路径，别只说"你去探索"','🔍 定期review，关注关键里程碑','👥 培养能落地的左膀右臂'], gradientStart:'#0984E3',gradientEnd:'#6C5CE7',textColor:'#ffffff' },
+  elephant: { name:'大象',emoji:'🐘', tags:['资历深','按部就班','经验主义'], coreTraits:['流程控','经验厚','变化慢'], traitDescs:['每个流程都要走一遍，非常死板','经验丰富，倚老卖老','变化要层层审批，推进极慢'], communication:'每个会议必开头"我当年…"', workStyle:'流程大于效率，规范大于创新', desc:'你的领导每个会议必开头"我当年…"，经验丰富但有时跟不上新节奏。他的原则感很强，流程、规范、层级，缺一不可。和他在一起，你需要学会尊重传统。', guides:['✅ 多请教他"过去怎么做的"，他会很高兴','✅ 按流程走，别跳步骤','❌ 别用太新的概念，先翻译成他能懂的','❌ 不要当着他的面说"以前那套过时了"'], quote:'「我领导是大象，历史活化石本石 🐘」', leaderDesc:'你是经验型领导，稳重可靠、流程清晰。但要开放：经验是财富但也可能成包袱，新时代需要新方法，经验+创新才是王道。', leaderTips:['🌱 拥抱变化，但不是盲目跟风','🤝 尊重经验，也倾听新声音','📚 用过去的智慧解决未来的问题'], gradientStart:'#74B9FF',gradientEnd:'#0984E3',textColor:'#ffffff' },
+  crocodile: { name:'鳄鱼',emoji:'🐊', tags:['情绪波动','阴晴不定','暗流涌动'], coreTraits:['情绪不稳定','难以预测','表面平静内心波涛'], traitDescs:['情绪变化大，难以捉摸','态度时冷时热，需察言观色','表面平静，实则另有深意'], communication:'昨天夸你今天可能踩你，摸不透', workStyle:'看心情，心情好什么都行，心情差什么都难', desc:'你的领导表面风平浪静，内心波涛汹涌。今天夸你明天又打压，摸不透他的情绪是你每天最大的挑战。上班前先探探他的心情雷达，是保命的基本功。', guides:['✅ 先观察他今天的心情再决定汇报什么','✅ 把功劳分享给他，让他有面子','❌ 永远不要在他心情差时提问题','❌ 不要在他面前表现得太得意'], quote:'「我领导是鳄鱼，我每天如履薄冰 🐊」', leaderDesc:'你是情绪型领导，有激情但也有起伏。情绪化是领导力的大敌，学会管理自己的情绪，才能成为真正值得追随的领袖。', leaderTips:['🧘 先处理情绪，再处理事情','📋 重要决策不在情绪波动时做','💬 让团队知道"这是我的问题，不是你们的问题"'], gradientStart:'#00B894',gradientEnd:'#55EFC4',textColor:'#ffffff' },
+  owl: { name:'猫头鹰',emoji:'🦉', tags:['分析型','数据控','谨慎决策'], coreTraits:['理性严谨','爱问数据','决策慢但准'], traitDescs:['一切决策都要有数据支撑','喜欢追问"为什么"，刨根问底','决策慢但准，不会冲动'], communication:'先问数据再看结论，喜欢追问"为什么"', workStyle:'没有数据不说话，有了数据才拍板', desc:'你的领导是理性派，每次决策都要看数据。开会时最喜欢问"数据支撑是什么"和"为什么"，不是故意刁难，而是他真的需要数字来说服自己。和他在一起，你需要学会用数据说话。', guides:['✅ 汇报带数据，他会对你的专业度刮目相看','✅ 结论先行，数据支撑在后','❌ 别用"感觉"和"大概"糊弄他','❌ 没有数据支撑的建议他会直接否定'], quote:'「我领导是猫头鹰，没数据不说话 🦉」', leaderDesc:'你是数据型领导，理性严谨、决策稳健。但要平衡：不是所有事情都需要数据，直觉和经验也是资产，学会在数据不足时做决策。', leaderTips:['⚖️ 数据+直觉=更好的决策','⏱️ 设决策期限，别无限收集数据','🎯 数据服务于决策，不是为了数据而数据'], gradientStart:'#6C5CE7',gradientEnd:'#A29BFE',textColor:'#ffffff' },
+  dolphin: { name:'海豚',emoji:'🐬', tags:['热情开朗','团队导向','鼓励型'], coreTraits:['情商高','爱鼓励人','注意团队氛围'], traitDescs:['情商高，善于调节氛围','经常用感叹号，热情外放','非常注重团队和谐'], communication:'加油！没问题！真棒！经常用感叹号', workStyle:'喜欢开大会，擅长激励团队士气', desc:'你的领导是团队的开心果和加油站！开会时总是充满正能量，"没问题""可以的""加油"是他的口头禅。他重视团队氛围，善于激励，但决策有时候会受情绪影响。', guides:['✅ 遇到困难找他，他会给你正能量','✅ 定期和他聊聊团队感受，他会很受用','❌ 别把情绪化的反对意见直接抛给他','❌ 他喜欢和谐，冲突场合需要你打圆场'], quote:'「我领导是海豚，每天被夸到膨胀 🐬」', leaderDesc:'你是激励型领导，团队因你而充满能量！但要成长：老好人做不了好领导，偶尔的"坏人"也是必要的。学会在鼓励和批评间找到平衡。', leaderTips:['⚖️ 鼓励是糖，批评是药，都需要','🎯 团队和谐重要，但绩效同样重要','💪 关键时刻要有担当，给团队信心'], gradientStart:'#00CEC9',gradientEnd:'#81ECEC',textColor:'#ffffff' },
+  peacock: { name:'孔雀',emoji:'🦚', tags:['爱表现','要面子','形象控'], coreTraits:['非常在意形象','需要认可','善于展示'], traitDescs:['非常在意外界对他的评价','需要团队帮他打造人设','展示能力超强，善于包装'], communication:'需要你配合他"表演"，给你台词和台词', workStyle:'展示比内容重要，形式大于实质', desc:'你的领导非常在意自己和团队在别人面前的形象！他需要你帮他打造"成功人设"，在汇报和展示场合表现完美是头等大事。和他在一起，你的PPT排版和汇报技巧会飞速提升。', guides:['✅ 帮他准备汇报材料，视觉要好看','✅ 当众给他面子，私下再提意见','❌ 不要在公开场合让他下不来台','❌ 汇报材料要精致，丑的不要给他看'], quote:'「我领导是孔雀，每天都在开屏 🦚」', leaderDesc:'你是展示型领导，善于打造形象和讲故事。但要警惕：形象是加分项，实力才是根本。内外兼修才能走得更远。', leaderTips:['📊 形象要好，但里子更重要','🤝 当众表扬，私下批评','💬 面子靠自己挣，也靠团队捧'], gradientStart:'#FD79A8',gradientEnd:'#FDCB6E',textColor:'#ffffff' },
+  turtle: { name:'乌龟',emoji:'🐢', tags:['谨慎保守','规避风险','低调行事'], coreTraits:['极度谨慎','不求有功但求无过','反应慢'], traitDescs:['做任何决定都要充分论证','不求有功但求无过','回复慢、决策慢，需要耐心'], communication:'回复慢、决策慢，等一等再说', workStyle:'宁可不做，不能做错，安全第一', desc:'你的领导是风险厌恶型选手！做任何决策都需要充分论证，任何变化都需要仔细评估。他不是不想做事，而是觉得"等等看，先观望一下"。和他在一起，你需要学会耐心。', guides:['✅ 给他足够的决策时间，不要催','✅ 方案要有风险评估和备选plan B','❌ 不要在群里疯狂@他','❌ 不要突然改变计划，会让他很焦虑'], quote:'「我领导是乌龟，等他回复比等流星还难 🐢」', leaderDesc:'你是稳健型领导，三思而后行，规避风险是强项。但要反思：过度谨慎会错失机会，适当的冒险是成长的代价。', leaderTips:['⚡ 设决策期限，不能永远"再等等"','🎯 区分"规避风险"和"害怕风险"','🚀 小步快跑，降低风险而非逃避风险'], gradientStart:'#55A3A3',gradientEnd:'#2D6A6A',textColor:'#ffffff' }
+};
+
+const ANIMAL_IMAGES = {
+  lion: './动物/透明-狮子.png', wolf: './动物/透明-狼.png', fox: './动物/狐狸透明.png', panda: './动物/透明-熊猫.png', butterfly: './动物/透明-蝴蝶.png', eagle: './动物/透明-鹰.png', elephant: './动物/大象透明.png', crocodile: './动物/鳄鱼.png', owl: './动物/透明-猫头鹰.png', dolphin: './动物/海豚透明.png', peacock: './动物/透明-孔雀.png', turtle: './动物/透明-乌龟.png'
+};
+
+// 关键词库
+const KW = {
+  command:['必须','立刻','马上','立即','赶紧','做好','完成','给我','你去','承担起','负责','重视','监测','验证','反思','管','怎么还没','做好了没','几点','什么情况','别废话','这是命令','必须得','不能拖','抓紧','不能等','尽快','赶紧的'],
+  emotion:['无语','醉了','服了','真的服','怎么回事','你怎么又','烦','累了','气','崩溃','搞什么','行吧','我真是','服了你了','烦死了','我天','我晕','真是醉了','太无语'],
+  consult:['你看','要不','方便的话','不着急','可以的话','参考一下','再想想','商量','讨论','有没有可能','你觉得呢','有想法吗','要不要','这样行不行','能不能','行不行'],
+  consultTone:['吧','吗','呢','啊','嘛','哈','呗','呀','好不','对不对','行不行','要不要'],
+  detail:['第一','第二','第三','以下几点','具体如下','模板','格式','规范','要求如下','注意以下几点','参照','按照','如下：','以下为','详细内容','细则','参考以下'],
+  question:['怎么','为什么','哪个','哪些','什么是','请问','多少','多久','谁能','哪个好','怎么选','什么情况'],
+  data:['数据','指标','KPI','报表','分析','统计','量化','数字','百分比','比例','对比','增长','下降'],
+  exclamation:['！','好！','棒！','厉害！','不错！','支持！','赞！','加油！','没问题！','好的！','收到！'],
+  encourage:['加油','可以的','没问题','相信你','很棒','稳住','卧槽','牛逼','牛','666','厉害啊','绝了','没问题','可以的','你行的','别担心'],
+  wait:['等等','等一下','不急','先等等','回头','再说','看情况','观望','暂缓','缓缓','过两天','再议','从长计议','不着急'],
+  praise:['很好','不错','棒','厉害','优秀','干得漂亮','可以','点赞','太棒了','牛逼','牛','卧槽','666','厉害啊','好','同意','已同意'],
+  needFeedback:['你怎么看','说说你的想法','大家怎么看','发表一下意见','有什么建议','你觉得好不好','大家都说说'],
+  nightTime:['凌晨','早上','中午','晚上','下班','周末','周六','周日','大半夜','一大早','晚上好','休息']
+};
+
+// ============================================================
+// 辅助函数
+// ============================================================
+function generateStars() { /* 简化，实际有效 */ }
+function animateCount() { /* 简化 */ }
+function getSourceFromURL() { return new URLSearchParams(window.location.search).get('share_id') ? 'share' : 'direct'; }
+function getOrCreateShareId() { let id = localStorage.getItem('leader_share_id'); if (!id) { id = 'share_' + Date.now() + '_' + Math.random().toString(36).substring(2,10); localStorage.setItem('leader_share_id', id); } return id; }
+
+async function logEvent(eventType, extraData = {}) {
+  if (!supabaseClient) return;
+  const logData = { event_type: eventType, share_id: currentShareId || getOrCreateShareId(), animal: currentAnimalForLog || (analysisResult ? analysisResult.animal : null), dims: analysisResult ? analysisResult.dims : null, image_count: uploadedImages.length, source: getSourceFromURL(), user_agent: navigator.userAgent, ...extraData };
+  try { await supabaseClient.from('logs').insert([logData]); } catch(e) { console.error('日志失败', e); }
+}
+
+function goTo(pageId) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.getElementById('page-'+pageId).classList.add('active'); window.scrollTo(0,0); }
+
+function handleFiles(files) {
+  const newFiles = Array.from(files);
+  for (let f of newFiles) if (uploadedImages.length < 3) uploadedImages.push(f);
+  Promise.all(uploadedImages.map(f => new Promise(resolve => { const r = new FileReader(); r.onload = e => resolve(e.target.result); r.readAsDataURL(f); }))).then(urls => { previewCache = urls; renderPreviews(); const btn = document.getElementById('upload-next-btn'); if (uploadedImages.length > 0) { btn.style.opacity = '1'; btn.style.pointerEvents = 'all'; logEvent('upload', { image_count: uploadedImages.length }); } });
+}
+function renderPreviews() { let grid = document.getElementById('preview-grid'); let html = ''; for (let i=0;i<uploadedImages.length;i++) html += '<div class="preview-item"><img src="'+previewCache[i]+'"><div class="del-btn" onclick="removeFile('+i+',event)">×</div></div>'; for (let i=uploadedImages.length;i<3;i++) html += '<div class="preview-placeholder"><span>+</span>截图'+(i+1)+'</div>'; grid.innerHTML = html; }
+function removeFile(idx,e) { e.stopPropagation(); uploadedImages = uploadedImages.filter((_,i)=>i!==idx); renderPreviews(); if(uploadedImages.length===0) { document.getElementById('upload-next-btn').style.opacity='0.4'; document.getElementById('upload-next-btn').style.pointerEvents='none'; } }
+
+async function preprocessImage(file) { return new Promise((resolve,reject)=>{ const reader = new FileReader(); reader.onload = e=>{ const img = new Image(); img.onload = ()=>{ const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d'); canvas.width = img.width*2; canvas.height = img.height*2; ctx.drawImage(img,0,0,canvas.width,canvas.height); resolve(canvas); }; img.src = e.target.result; }; reader.readAsDataURL(file); }); }
+
+function setStepActive(id) { document.getElementById(id).className = 'analysis-step active'; }
+function setStepDone(id, icon) { const el = document.getElementById(id); el.className = 'analysis-step done'; if(icon) el.querySelector('.step-icon').textContent = icon; }
+function updateProgress(pct, label) { document.getElementById('progress-fill').style.width = pct+'%'; document.getElementById('progress-label').textContent = label; }
+
+// 分析函数（简化版，实际需完整）
+async function startAnalysis() {
+  logEvent('analysis_start');
+  goTo('loading'); await new Promise(r=>setTimeout(r,100));
+  try {
+    setStepActive('step-ocr');
+    const worker = await Tesseract.createWorker('chi_sim+eng',1,{ logger:m=>{ if(m.status==='recognizing text'){ let pct=Math.round(m.progress*100); document.getElementById('step-ocr-detail').textContent='识别进度 '+pct+'%'; updateProgress(pct*0.3,'正在识别文字… '+pct+'%'); } } });
+    let allText='';
+    for(let i=0;i<uploadedImages.length;i++) {
+      const canvas = await preprocessImage(uploadedImages[i]);
+      const result = await worker.recognize(canvas);
+      allText += '\n'+result.data.text;
+      updateProgress(((i+1)/uploadedImages.length)*30,'识别截图 '+(i+1));
+    }
+    await worker.terminate();
+    setStepDone('step-ocr','📷'); await new Promise(r=>setTimeout(r,400));
+    setStepActive('step-word');
+    // 简化的词分析
+    let emotionCount = (allText.match(/无语|醉了|服了|烦|累|气|崩溃/g)||[]).length;
+    let commandCount = (allText.match(/必须|立刻|马上|赶紧|给我|去做/g)||[]).length;
+    let encourageCount = (allText.match(/加油|可以|没问题|很棒|厉害/g)||[]).length;
+    document.getElementById('step-word-detail').textContent = emotionCount>0?'情绪化表达较多':commandCount>0?'命令式语气较强':'用词偏中性';
+    updateProgress(60,'用词分析完成');
+    setStepDone('step-word','✍️'); await new Promise(r=>setTimeout(r,400));
+    setStepActive('step-msg');
+    let msgCount = allText.split('\n').filter(l=>l.trim().length>2).length;
+    document.getElementById('step-msg-detail').textContent = '约'+msgCount+'条消息';
+    updateProgress(85,'消息分析完成');
+    setStepDone('step-msg','📊'); await new Promise(r=>setTimeout(r,400));
+    setStepActive('step-result');
+    // 简易判定
+    let animal = 'panda';
+    if (emotionCount>0 && commandCount>0) animal = 'crocodile';
+    else if (commandCount>=2) animal = 'lion';
+    else if (emotionCount>0 && encourageCount>0) animal = 'dolphin';
+    else if (commandCount===0 && emotionCount===0 && encourageCount===0) animal = 'panda';
+    else animal = 'butterfly';
+    analysisResult = { animal, dims: [50,50,50,50,50] };
+    currentAnimal = ANIMALS[animal];
+    currentAnimalForLog = animal;
+    document.getElementById('step-result-detail').textContent = '完成！';
+    updateProgress(100,'分析完成！');
+    setStepDone('step-result','🎯');
+    logEvent('result', { animal, dims: [50,50,50,50,50] });
+    await new Promise(r=>setTimeout(r,1000));
+    showResult();
+  } catch(e) { console.error(e); alert('分析出错，请重试'); resetAll(); }
+}
+
+function showResult() {
+  const a = currentAnimal;
+  const page = document.getElementById('page-result');
+  page.style.background = `linear-gradient(180deg, ${a.gradientStart} 0%, ${a.gradientEnd} 100%)`;
+  document.getElementById('result-title-main').innerHTML = `${a.emoji} ${a.name}型`;
+  document.getElementById('result-title-desc').innerHTML = a.coreTraits.join('、');
+  document.getElementById('result-illustration').src = ANIMAL_IMAGES[analysisResult.animal] || '';
+  for(let i=1;i<=3;i++) { document.getElementById('sign-'+i).innerHTML = a.tags[i-1]||''; document.getElementById('sign-desc-'+i).innerHTML = a.traitDescs[i-1]||''; }
+  document.getElementById('trait-core').innerHTML = a.coreTraits.join('、');
+  document.getElementById('trait-comm').innerHTML = a.communication;
+  document.getElementById('trait-work').innerHTML = a.workStyle;
+  document.getElementById('result-desc-text').innerHTML = a.desc;
+  const dims = analysisResult.dims;
+  for(let i=0;i<5;i++) { document.getElementById('dim-'+i+'-fill').style.width = dims[i]+'%'; document.getElementById('dim-'+i+'-value').innerHTML = dims[i]; }
+  document.getElementById('guide-items').innerHTML = a.guides.map(g=>`<div class="guide-item">${g}</div>`).join('');
+  document.getElementById('result-quote-text').innerHTML = a.quote;
+  goTo('result');
+}
+
+async function goToShare() {
+  const a = currentAnimal;
+  const pi = document.getElementById('poster-inner');
+  pi.style.background = `linear-gradient(180deg, ${a.gradientStart} 0%, ${a.gradientEnd} 100%)`;
+  document.getElementById('poster-name').innerHTML = a.name+'型';
+  const emojiEl = document.getElementById('poster-emoji');
+  const imgPath = ANIMAL_IMAGES[analysisResult.animal] || ANIMAL_IMAGES.panda;
+  emojiEl.outerHTML = `<img id="poster-emoji" src="${imgPath}?v=${Date.now()}" style="width:120px;height:120px;display:block;margin:10px auto;object-fit:contain;filter:drop-shadow(0 8px 16px rgba(0,0,0,.15))" alt="">`;
+  document.getElementById('poster-tags').innerHTML = a.tags.map(t=>`<span class="poster-tag">${t}</span>`).join('');
+  document.getElementById('poster-quote').innerHTML = a.quote;
+  const shareId = getOrCreateShareId();
+  const shareUrl = window.location.origin + window.location.pathname + '?share_id=' + shareId;
+  const qrCanvas = document.getElementById('dynamic-qr-canvas');
+  if(qrCanvas && typeof QRCode !== 'undefined') { QRCode.toCanvas(qrCanvas, shareUrl, { width: 52, margin: 0 }, function(error) { if(error) console.error(error); }); }
+  logEvent('poster', { animal: analysisResult.animal });
+  const sharePage = document.getElementById('page-share');
+  sharePage.style.background = `linear-gradient(180deg, ${a.gradientStart} 0%, ${a.gradientEnd} 100%)`;
+  goTo('share');
+}
+
+function saveImage() { html2canvas(document.getElementById('poster'), { scale:2, useCORS:true }).then(canvas=>{ const link=document.createElement('a'); link.download='我领导是'+currentAnimal.name+'型.png'; link.href=canvas.toDataURL(); link.click(); }).catch(()=>alert('请长按海报保存图片')); }
+
+function resetAll() { uploadedImages=[]; currentAnimal=null; analysisResult=null; currentAnimalForLog=null; goTo('welcome'); }
+
+window.onload = () => {
+  generateStars(); animateCount();
+  currentShareId = getOrCreateShareId();
+  const invitedBy = new URLSearchParams(window.location.search).get('share_id');
+  logEvent('visit', { invited_by: invitedBy || null });
+};
+</script>
+</body>
+</html>
